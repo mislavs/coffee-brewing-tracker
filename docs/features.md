@@ -38,6 +38,8 @@ Users can start a quick log flow from the brew log list, repeat a previous brew 
 
 After a bean is selected, quick log ranks brewer and recipe choices by their usage with that bean during the previous 90 days. The setup from the bean's latest brew remains preselected and pinned ahead of the frequency-ranked choices.
 
+On the rating step, **Skip and log** immediately saves the brew without a rating, notes, or adjustment ideas, including any entered before returning to this step. Selecting a rating continues to the notes step as usual.
+
 ### Voice Brew Log Parsing
 
 When transcription and extraction providers are configured, users can dictate a brew description and review parsed form values before saving. Feature availability is server-gated so the UI can hide voice entry when dependencies are missing.

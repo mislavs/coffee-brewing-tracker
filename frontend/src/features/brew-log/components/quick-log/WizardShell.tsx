@@ -1,26 +1,29 @@
 import type { ReactNode } from 'react'
 import { CheckIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { QuickLogStepId } from '@/features/brew-log/components/quick-log/quickLogTypes'
 
 type WizardShellProps = {
-  currentStep: number
-  stepTitles: string[]
-  maxReachedStep: number
-  onStepSelect: (stepIndex: number) => void
+  currentStepId: QuickLogStepId
+  steps: Array<{ id: QuickLogStepId; title: string }>
+  maxReachedStepId: QuickLogStepId
+  onStepSelect: (stepId: QuickLogStepId) => void
   children: ReactNode
   footer: ReactNode
 }
 
 export function WizardShell({
-  currentStep,
-  stepTitles,
-  maxReachedStep,
+  currentStepId,
+  steps,
+  maxReachedStepId,
   onStepSelect,
   children,
   footer,
 }: WizardShellProps) {
-  const totalSteps = stepTitles.length
-  const mobileStepIndexes = [currentStep - 1, currentStep, currentStep + 1]
+  const totalSteps = steps.length
+  const currentStepIndex = steps.findIndex((step) => step.id === currentStepId)
+  const maxReachedStepIndex = steps.findIndex((step) => step.id === maxReachedStepId)
+  const mobileStepIndexes = [currentStepIndex - 1, currentStepIndex, currentStepIndex + 1]
     .filter((stepIndex) => stepIndex >= 0 && stepIndex < totalSteps)
   const firstMobileStepIndex = mobileStepIndexes[0] ?? 0
   const lastMobileStepIndex =
@@ -39,18 +42,18 @@ export function WizardShell({
             {hasHiddenBefore ? '<' : null}
           </li>
           {mobileStepIndexes.map((stepIndex) => {
-            const isCurrent = stepIndex === currentStep
-            const isReached = stepIndex <= maxReachedStep
+            const step = steps[stepIndex]
+            const isCurrent = step.id === currentStepId
+            const isReached = stepIndex <= maxReachedStepIndex
             const isLocked = !isReached
-            const stepTitle = stepTitles[stepIndex] ?? ''
 
             return (
-              <li key={stepTitle} className="min-w-0">
+              <li key={step.id} className="min-w-0">
                 <button
                   type="button"
                   disabled={isLocked || isCurrent}
                   aria-current={isCurrent ? 'step' : undefined}
-                  onClick={() => onStepSelect(stepIndex)}
+                  onClick={() => onStepSelect(step.id)}
                   className={cn(
                     'w-full min-w-0 rounded-full px-2 py-1.5 text-center text-xs transition-colors',
                     'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -63,7 +66,7 @@ export function WizardShell({
                       'cursor-not-allowed text-muted-foreground/60',
                   )}
                 >
-                  <span className="block truncate">{stepTitle}</span>
+                  <span className="block truncate">{step.title}</span>
                 </button>
               </li>
             )
@@ -85,20 +88,20 @@ export function WizardShell({
         className="hidden -mx-1 px-1 sm:block sm:overflow-visible sm:pb-0"
       >
         <ol className="flex min-w-[34rem] items-start sm:min-w-0">
-          {stepTitles.map((stepTitle, index) => {
-            const isCurrent = index === currentStep
-            const isReached = index <= maxReachedStep
+          {steps.map((step, index) => {
+            const isCurrent = step.id === currentStepId
+            const isReached = index <= maxReachedStepIndex
             const isCompleted = isReached && !isCurrent
             const isLocked = !isReached
             const isFirst = index === 0
             const isLast = index === totalSteps - 1
-            const isLeftConnectorActive = !isFirst && index <= maxReachedStep
-            const isRightConnectorActive = !isLast && index < maxReachedStep
-            const labelId = `quick-log-step-${index}-label`
+            const isLeftConnectorActive = !isFirst && index <= maxReachedStepIndex
+            const isRightConnectorActive = !isLast && index < maxReachedStepIndex
+            const labelId = `quick-log-step-${step.id}-label`
 
             return (
               <li
-                key={stepTitle}
+                key={step.id}
                 className="flex min-w-0 flex-1 flex-col items-center"
               >
                 <div className="flex w-full items-center">
@@ -119,7 +122,7 @@ export function WizardShell({
                     disabled={isLocked || isCurrent}
                     aria-labelledby={labelId}
                     aria-current={isCurrent ? 'step' : undefined}
-                    onClick={() => onStepSelect(index)}
+                    onClick={() => onStepSelect(step.id)}
                     className={cn(
                       'relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold transition-all',
                       'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -164,7 +167,7 @@ export function WizardShell({
                     isLocked && 'text-muted-foreground/60',
                   )}
                 >
-                  {stepTitle}
+                  {step.title}
                 </span>
               </li>
             )

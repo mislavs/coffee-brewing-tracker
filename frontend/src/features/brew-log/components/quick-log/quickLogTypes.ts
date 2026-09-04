@@ -4,6 +4,17 @@ import type {
   BrewLogFormValues,
 } from '@/features/brew-log/brewLogFormSchema'
 
+export type QuickLogStepId =
+  | 'bean'
+  | 'brewer'
+  | 'recipe'
+  | 'grinder'
+  | 'accessories'
+  | 'parameters'
+  | 'brewTime'
+  | 'rating'
+  | 'notes'
+
 type QuickLogForm = UseFormReturn<
   BrewLogFormInput,
   undefined,

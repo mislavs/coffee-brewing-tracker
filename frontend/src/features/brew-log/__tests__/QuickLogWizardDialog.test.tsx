@@ -137,9 +137,6 @@ async function completeRequiredFlow(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Skip' }))
 
   await findCurrentStepButton('Rating')
-  await user.click(screen.getByRole('button', { name: 'Skip' }))
-
-  await findCurrentStepButton('Notes')
 }
 
 describe('QuickLogWizardDialog', () => {
@@ -395,6 +392,77 @@ describe('QuickLogWizardDialog', () => {
     expect(screen.getByText('Water amount must be greater than 0.')).toBeTruthy()
   })
 
+  it('preserves the current step, reached steps, and progress labels when accessories disappear and return', async () => {
+    const user = userEvent.setup()
+    const result = renderDialog()
+    await completeRequiredFlow(user)
+    await user.click(screen.getByRole('radio', { name: 'Good, 4 out of 5' }))
+    await findCurrentStepButton('Notes')
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Keep these notes')
+    const notesProgressButton = screen.getAllByRole('button', { name: 'Notes' })
+      .find((button) => button.hasAttribute('aria-labelledby'))!
+    const labelId = notesProgressButton.getAttribute('aria-labelledby')!
+
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([]) as unknown as ReturnType<typeof useAccessories>,
+    )
+    result.rerender(<QuickLogWizardDialog open onOpenChange={result.onOpenChange} />)
+
+    expectCurrentStepButton('Notes')
+    expect(screen.queryByRole('button', { name: 'Accessories' })).toBeNull()
+    expect(document.getElementById(labelId)?.textContent).toBe('Notes')
+    expect(screen.getAllByRole('button', { name: 'Notes' })).toContain(notesProgressButton)
+    expect(notesProgressButton.getAttribute('aria-labelledby')).toBe(labelId)
+    expect((screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement).value)
+      .toBe('Keep these notes')
+
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await findCurrentStepButton('Rating')
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([{ id: accessoryId, name: 'Accessory One' }]) as ReturnType<typeof useAccessories>,
+    )
+    result.rerender(<QuickLogWizardDialog open onOpenChange={result.onOpenChange} />)
+
+    expectCurrentStepButton('Rating')
+    await user.click(getReachedStepButton('Notes'))
+    await findCurrentStepButton('Notes')
+    expect((screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement).value)
+      .toBe('Keep these notes')
+  })
+
+  it('advances to parameters when the current accessories step disappears without jumping back when it returns', async () => {
+    const user = userEvent.setup()
+    const result = renderDialog()
+    await user.click(screen.getByRole('radio', { name: 'Bean One' }))
+    await user.click(await screen.findByRole('radio', { name: 'Brewer A' }))
+    await user.click(await screen.findByRole('radio', { name: 'Recipe A' }))
+    await user.click(await screen.findByRole('radio', { name: 'Grinder One' }))
+    await findCurrentStepButton('Accessories')
+
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([]) as unknown as ReturnType<typeof useAccessories>,
+    )
+    result.rerender(<QuickLogWizardDialog open onOpenChange={result.onOpenChange} />)
+
+    expectCurrentStepButton('Parameters')
+    expect(screen.getAllByRole('button', { name: 'Brew time' })
+      .every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await findCurrentStepButton('Grinder')
+    await user.click(getReachedStepButton('Parameters'))
+
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([{ id: accessoryId, name: 'Accessory One' }]) as ReturnType<typeof useAccessories>,
+    )
+    result.rerender(<QuickLogWizardDialog open onOpenChange={result.onOpenChange} />)
+
+    expectCurrentStepButton('Parameters')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await findCurrentStepButton('Accessories')
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    await findCurrentStepButton('Parameters')
+  })
+
   it('moves to the next brew parameter field when pressing Enter on a next field', async () => {
     const user = userEvent.setup()
     renderDialog()
@@ -413,6 +481,13 @@ describe('QuickLogWizardDialog', () => {
 
   it('forces recipe re-entry after changing the brewer', async () => {
     const user = userEvent.setup()
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([{
+        id: accessoryId,
+        name: 'Accessory A',
+        compatibleBrewers: [{ id: brewerAId, name: 'Brewer A' }],
+      }]) as ReturnType<typeof useAccessories>,
+    )
     renderDialog()
 
     await user.click(screen.getByRole('radio', { name: 'Bean One' }))
@@ -428,11 +503,24 @@ describe('QuickLogWizardDialog', () => {
     expect(await findCurrentStepButton('Recipe')).toBeTruthy()
     expect(screen.queryByRole('radio', { name: 'Recipe A' })).toBeNull()
     expect(screen.getByRole('radio', { name: 'Recipe B' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Accessories' })).toBeNull()
     expect(
       screen
         .getAllByRole('button', { name: 'Grinder' })
         .every((button) => (button as HTMLButtonElement).disabled),
     ).toBe(true)
+
+    await user.click(screen.getByRole('radio', { name: 'Recipe B' }))
+    await user.click(await screen.findByRole('radio', { name: 'Grinder One' }))
+    await findCurrentStepButton('Parameters')
+    await user.click(getReachedStepButton('Brewer'))
+    await user.click(screen.getByRole('radio', { name: 'Brewer A' }))
+    await findCurrentStepButton('Recipe')
+    expect(screen.getAllByRole('button', { name: 'Parameters' })
+      .every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    await user.click(screen.getByRole('radio', { name: 'Recipe A' }))
+    await user.click(await screen.findByRole('radio', { name: 'Grinder One' }))
+    await findCurrentStepButton('Accessories')
   })
 
   it('filters accessory options to the selected brewer and universal accessories', async () => {
@@ -526,9 +614,7 @@ describe('QuickLogWizardDialog', () => {
     await findCurrentStepButton('Brew time')
     await user.click(screen.getByRole('button', { name: 'Skip' }))
     await findCurrentStepButton('Rating')
-    await user.click(screen.getByRole('button', { name: 'Skip' }))
-    await findCurrentStepButton('Notes')
-    await user.click(screen.getByRole('button', { name: 'Log brew' }))
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
 
     await waitFor(() => {
       expect(mutateAsyncMock).toHaveBeenCalledTimes(1)
@@ -551,20 +637,39 @@ describe('QuickLogWizardDialog', () => {
     renderDialog()
 
     await completeRequiredFlow(user)
-    await user.click(screen.getByRole('button', { name: 'Log brew' }))
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
 
     expect(await findCurrentStepButton('Parameters')).toBeTruthy()
     expect(screen.getByText('Dose is invalid.')).toBeTruthy()
   })
 
-  it('submits the normalized payload after skipping optional steps', async () => {
+  it('maps server notes errors to the notes step after accessories are hidden', async () => {
+    const user = userEvent.setup()
+    mutateAsyncMock.mockRejectedValue({ errors: { Notes: ['Notes are invalid.'] } })
+    const result = renderDialog()
+    await completeRequiredFlow(user)
+    vi.mocked(useAccessories).mockReturnValue(
+      createQueryResult([]) as unknown as ReturnType<typeof useAccessories>,
+    )
+    result.rerender(<QuickLogWizardDialog open onOpenChange={result.onOpenChange} />)
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
+
+    expect(await findCurrentStepButton('Notes')).toBeTruthy()
+    expect(screen.getByText('Notes are invalid.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await findCurrentStepButton('Rating')
+    await user.click(getReachedStepButton('Notes'))
+    await findCurrentStepButton('Notes')
+  })
+
+  it('logs immediately without rating or notes when skipping from the rating step', async () => {
     const user = userEvent.setup()
     mutateAsyncMock.mockResolvedValue(undefined)
-    renderDialog()
+    const result = renderDialog()
 
     await completeRequiredFlow(user)
 
-    await user.click(screen.getByRole('button', { name: 'Log brew' }))
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
 
     await waitFor(() => {
       expect(mutateAsyncMock).toHaveBeenCalledTimes(1)
@@ -588,6 +693,32 @@ describe('QuickLogWizardDialog', () => {
     })
     expect(typeof request.brewedAt).toBe('string')
     expect(Number.isNaN(Date.parse(request.brewedAt))).toBe(false)
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).toBeNull()
+    expect(result.onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('discards previously entered results when returning to rating and choosing skip and log', async () => {
+    const user = userEvent.setup()
+    mutateAsyncMock.mockResolvedValue(undefined)
+    renderDialog()
+
+    await completeRequiredFlow(user)
+    await user.click(screen.getByRole('radio', { name: 'Good, 4 out of 5' }))
+    await findCurrentStepButton('Notes')
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Sweet and balanced')
+    await user.type(screen.getByLabelText('Adjustment ideas'), 'Grind finer')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await findCurrentStepButton('Rating')
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
+
+    await waitFor(() => expect(mutateAsyncMock).toHaveBeenCalledTimes(1))
+    expect(mutateAsyncMock.mock.calls[0][0]).toMatchObject({
+      dose: 18,
+      waterAmount: 300,
+      rating: undefined,
+      notes: undefined,
+      adjustmentIdeas: undefined,
+    })
   })
 
   it('uses the selected bean latest brew as quick-log defaults without copying results', async () => {
@@ -669,7 +800,7 @@ describe('QuickLogWizardDialog', () => {
     await findCurrentStepButton('Rating')
     expect(screen.queryByRole('radio', { checked: true })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    await user.click(screen.getByRole('radio', { name: 'Good, 4 out of 5' }))
     await findCurrentStepButton('Notes')
     expect((screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement).value).toBe(
       '',
@@ -684,7 +815,7 @@ describe('QuickLogWizardDialog', () => {
 
     await completeRequiredFlow(user)
 
-    await user.click(screen.getByRole('button', { name: 'Log brew' }))
+    await user.click(screen.getByRole('button', { name: 'Skip and log' }))
 
     expect(
       await screen.findByRole('heading', { name: 'Mark bean as unavailable?' }),

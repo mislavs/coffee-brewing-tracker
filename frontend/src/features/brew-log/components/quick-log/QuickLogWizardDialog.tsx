@@ -31,6 +31,7 @@ import { NotesStep } from '@/features/brew-log/components/quick-log/NotesStep'
 import { RatingStep } from '@/features/brew-log/components/quick-log/RatingStep'
 import { RecipeStep } from '@/features/brew-log/components/quick-log/RecipeStep'
 import { WizardShell } from '@/features/brew-log/components/quick-log/WizardShell'
+import type { QuickLogStepId } from '@/features/brew-log/components/quick-log/quickLogTypes'
 import { useFilterAccessoryIdsOnBrewerChange } from '@/features/brew-log/components/useFilterAccessoryIdsOnBrewerChange'
 import { useResetRecipeOnBrewerChange } from '@/features/brew-log/components/useResetRecipeOnBrewerChange'
 import { useCreateBrewLog } from '@/features/brew-log/hooks/useCreateBrewLog'
@@ -49,6 +50,7 @@ type QuickLogWizardDialogProps = {
 }
 
 type StepDefinition = {
+  id: QuickLogStepId
   title: string
   fields: Array<keyof BrewLogFormValues>
   skippable: boolean
@@ -57,20 +59,20 @@ type StepDefinition = {
   render: () => ReactNode
 }
 
-function buildValidationFieldToStepIndex(stepDefinitions: StepDefinition[]) {
-  const validationFieldToStepIndex: Record<string, number> = {}
+function buildValidationFieldToStepId(stepDefinitions: StepDefinition[]) {
+  const validationFieldToStepId: Partial<Record<string, QuickLogStepId>> = {}
 
-  stepDefinitions.forEach((stepDefinition, stepIndex) => {
+  stepDefinitions.forEach((stepDefinition) => {
     stepDefinition.fields.forEach((fieldName) => {
-      validationFieldToStepIndex[fieldName] = stepIndex
+      validationFieldToStepId[fieldName] = stepDefinition.id
     })
 
     stepDefinition.validationAliases?.forEach((fieldName) => {
-      validationFieldToStepIndex[fieldName] = stepIndex
+      validationFieldToStepId[fieldName] = stepDefinition.id
     })
   })
 
-  return validationFieldToStepIndex
+  return validationFieldToStepId
 }
 
 function hasFormValue(value: unknown) {
@@ -93,8 +95,8 @@ export function QuickLogWizardDialog({
   open,
   onOpenChange,
 }: QuickLogWizardDialogProps) {
-  const [currentStep, setCurrentStep] = useState(0)
-  const [maxReachedStep, setMaxReachedStep] = useState(0)
+  const [currentStepId, setCurrentStepId] = useState<QuickLogStepId>('bean')
+  const [maxReachedStepId, setMaxReachedStepId] = useState<QuickLogStepId>('bean')
   const [lowStockPrompt, setLowStockPrompt] = useState<{
     beanId: Guid
     remainingQuantity: number
@@ -119,7 +121,7 @@ export function QuickLogWizardDialog({
   const hideAccessoriesStep =
     !accessoriesQuery.isPending && availableAccessoriesForBrewer.length === 0
   const { mutateAsync, isPending } = useCreateBrewLog()
-  const isBusy = isPending
+  const isBusy = isPending || form.formState.isSubmitting
 
   useResetRecipeOnBrewerChange(form, watchedBrewerId, '', {
     skipNextResetRef: skipNextRecipeResetRef,
@@ -187,19 +189,26 @@ export function QuickLogWizardDialog({
     form.clearErrors('root.serverError' as never)
   }
 
-  const goToStep = (stepIndex: number) => {
-    if (stepIndex < 0 || stepIndex > maxReachedStep) {
+  const goToStep = (stepId: QuickLogStepId) => {
+    const stepIndex = getStepIndex(stepId)
+    if (stepIndex < 0 || stepIndex > maxReachedStepIndex) {
       return
     }
 
     clearRootServerError()
-    setCurrentStep(stepIndex)
+    setCurrentStepId(stepId)
   }
 
-  const goNext = (nextStepIndex?: number) => {
-    const targetStep = nextStepIndex ?? Math.min(currentStep + 1, stepDefinitions.length - 1)
-    setMaxReachedStep((previous) => Math.max(previous, targetStep))
-    setCurrentStep(targetStep)
+  const advanceToStep = (stepId: QuickLogStepId) => {
+    if (getStepIndex(stepId) > maxReachedStepIndex) {
+      setMaxReachedStepId(stepId)
+    }
+    setCurrentStepId(stepId)
+  }
+
+  const goNext = () => {
+    const nextStep = stepDefinitions[Math.min(currentStepIndex + 1, stepDefinitions.length - 1)]
+    advanceToStep(nextStep.id)
   }
 
   const handleDialogOpenChange = (nextOpen: boolean) => {
@@ -221,11 +230,10 @@ export function QuickLogWizardDialog({
 
     for (const fieldName of fields) {
       const normalizedFieldName = normalizeApiFieldName(fieldName)
-      const stepIndex = validationFieldToStepIndex[normalizedFieldName]
+      const stepId = validationFieldToStepId[normalizedFieldName]
 
-      if (stepIndex !== undefined) {
-        setCurrentStep(stepIndex)
-        setMaxReachedStep((previous) => Math.max(previous, stepIndex))
+      if (stepId !== undefined) {
+        advanceToStep(stepId)
         return
       }
     }
@@ -251,8 +259,8 @@ export function QuickLogWizardDialog({
       shouldDirty: true,
       shouldValidate: true,
     })
-    setMaxReachedStep(2)
-    setCurrentStep(2)
+    setMaxReachedStepId('recipe')
+    setCurrentStepId('recipe')
   }
 
   const handleRatingSelect = (rating: number | undefined) => {
@@ -269,6 +277,7 @@ export function QuickLogWizardDialog({
   }
 
   const accessoriesStepDefinition: StepDefinition = {
+    id: 'accessories',
     title: 'Accessories',
     fields: ['accessoryIds'],
     skippable: true,
@@ -288,6 +297,7 @@ export function QuickLogWizardDialog({
 
   const stepDefinitions: StepDefinition[] = [
     {
+      id: 'bean',
       title: 'Bean',
       fields: ['beanId'],
       skippable: false,
@@ -301,6 +311,7 @@ export function QuickLogWizardDialog({
       ),
     },
     {
+      id: 'brewer',
       title: 'Brewer',
       fields: ['brewerId'],
       skippable: false,
@@ -316,6 +327,7 @@ export function QuickLogWizardDialog({
       ),
     },
     {
+      id: 'recipe',
       title: 'Recipe',
       fields: ['recipeId'],
       skippable: false,
@@ -331,6 +343,7 @@ export function QuickLogWizardDialog({
       ),
     },
     {
+      id: 'grinder',
       title: 'Grinder',
       fields: ['grinderId'],
       skippable: false,
@@ -346,6 +359,7 @@ export function QuickLogWizardDialog({
     },
     ...(hideAccessoriesStep ? [] : [accessoriesStepDefinition]),
     {
+      id: 'parameters',
       title: 'Parameters',
       fields: ['dose', 'waterAmount', 'waterTemperature', 'grindSize'],
       skippable: false,
@@ -353,6 +367,7 @@ export function QuickLogWizardDialog({
       render: () => <BrewParametersStep form={form} disabled={isBusy} />,
     },
     {
+      id: 'brewTime',
       title: 'Brew time',
       fields: ['brewTimeMinutes', 'brewTimeSeconds'],
       skippable: true,
@@ -360,6 +375,7 @@ export function QuickLogWizardDialog({
       render: () => <BrewTimeStep form={form} disabled={isBusy} />,
     },
     {
+      id: 'rating',
       title: 'Rating',
       fields: ['rating'],
       skippable: true,
@@ -373,6 +389,7 @@ export function QuickLogWizardDialog({
       ),
     },
     {
+      id: 'notes',
       title: 'Notes',
       fields: ['tastingNotes', 'adjustmentIdeas'],
       validationAliases: ['notes'],
@@ -381,10 +398,27 @@ export function QuickLogWizardDialog({
       render: () => <NotesStep form={form} disabled={isBusy} />,
     },
   ]
-  const stepTitles = stepDefinitions.map((stepDefinition) => stepDefinition.title)
-  const currentStepDefinition = stepDefinitions[currentStep]
-  const isLastStep = currentStep === stepDefinitions.length - 1
-  const validationFieldToStepIndex = buildValidationFieldToStepIndex(stepDefinitions)
+  const resolveVisibleStepId = (stepId: QuickLogStepId): QuickLogStepId =>
+    hideAccessoriesStep && stepId === 'accessories' ? 'parameters' : stepId
+  const visibleCurrentStepId = resolveVisibleStepId(currentStepId)
+  const visibleMaxReachedStepId = resolveVisibleStepId(maxReachedStepId)
+
+  // Persist the fallback so restoring Accessories does not move the user back to it.
+  if (currentStepId !== visibleCurrentStepId) {
+    setCurrentStepId(visibleCurrentStepId)
+  }
+  if (maxReachedStepId !== visibleMaxReachedStepId) {
+    setMaxReachedStepId(visibleMaxReachedStepId)
+  }
+
+  const getStepIndex = (stepId: QuickLogStepId) =>
+    stepDefinitions.findIndex((stepDefinition) => stepDefinition.id === stepId)
+  const currentStepIndex = getStepIndex(visibleCurrentStepId)
+  const maxReachedStepIndex = getStepIndex(visibleMaxReachedStepId)
+  const currentStepDefinition = stepDefinitions[currentStepIndex]
+  const isRatingStep = currentStepDefinition.id === 'rating'
+  const isLastStep = currentStepIndex === stepDefinitions.length - 1
+  const validationFieldToStepId = buildValidationFieldToStepId(stepDefinitions)
   const currentStepHasValue = currentStepDefinition.fields.every((fieldName) =>
     hasFormValue(watchedFormValues[fieldName]),
   )
@@ -421,6 +455,17 @@ export function QuickLogWizardDialog({
     }
   })
 
+  const handleSkipAndLog = async () => {
+    if (isBusy) {
+      return
+    }
+
+    form.setValue('rating', undefined, { shouldDirty: true })
+    form.setValue('tastingNotes', '', { shouldDirty: true })
+    form.setValue('adjustmentIdeas', '', { shouldDirty: true })
+    await handleSubmit()
+  }
+
   const handleStepFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
@@ -447,9 +492,9 @@ export function QuickLogWizardDialog({
           <DialogTitle className="sr-only">Quick Log</DialogTitle>
 
           <WizardShell
-            currentStep={currentStep}
-            stepTitles={stepTitles}
-            maxReachedStep={maxReachedStep}
+            currentStepId={visibleCurrentStepId}
+            steps={stepDefinitions}
+            maxReachedStepId={visibleMaxReachedStepId}
             onStepSelect={goToStep}
             footer={
               <>
@@ -457,8 +502,8 @@ export function QuickLogWizardDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={currentStep === 0 || isBusy}
-                    onClick={() => setCurrentStep((previous) => Math.max(previous - 1, 0))}
+                    disabled={currentStepIndex === 0 || isBusy}
+                    onClick={() => goToStep(stepDefinitions[Math.max(currentStepIndex - 1, 0)].id)}
                   >
                     Back
                   </Button>
@@ -470,9 +515,9 @@ export function QuickLogWizardDialog({
                       type="button"
                       variant="outline"
                       disabled={isBusy}
-                      onClick={() => goNext()}
+                      onClick={() => isRatingStep ? void handleSkipAndLog() : goNext()}
                     >
-                      Skip
+                      {isRatingStep ? (isBusy ? 'Saving...' : 'Skip and log') : 'Skip'}
                     </Button>
                   ) : null}
 
