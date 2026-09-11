@@ -16,6 +16,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS backend-build
 WORKDIR /src
 
 COPY ["backend/CoffeeTracker.slnx", "./"]
+COPY ["backend/Directory.Packages.props", "./"]
 COPY ["backend/src/CoffeeTracker.Api/CoffeeTracker.Api.csproj", "src/CoffeeTracker.Api/"]
 COPY ["backend/src/CoffeeTracker.Application/CoffeeTracker.Application.csproj", "src/CoffeeTracker.Application/"]
 COPY ["backend/src/CoffeeTracker.Domain/CoffeeTracker.Domain.csproj", "src/CoffeeTracker.Domain/"]
