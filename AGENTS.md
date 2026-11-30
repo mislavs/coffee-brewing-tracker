@@ -14,7 +14,7 @@ This file is the short entry point for coding agents and contributors.
 
 ## Build And Test
 
-- Backend tests: `dotnet test backend/CoffeeTracker.slnx`
+- Backend tests (MTP): `dotnet test --solution backend/CoffeeTracker.slnx`
 - Frontend build: from `frontend`, run `npm run build`
 - Frontend tests: from `frontend`, run `npm run test`
 - Frontend lint: from `frontend`, run `npm run lint`
