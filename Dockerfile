@@ -12,7 +12,7 @@ COPY frontend/ ./
 
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS backend-build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS backend-build
 WORKDIR /src
 
 COPY ["backend/CoffeeTracker.slnx", "./"]
@@ -33,7 +33,7 @@ RUN dotnet publish "src/CoffeeTracker.Api/CoffeeTracker.Api.csproj" \
     --no-restore \
     /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra AS runtime
 WORKDIR /app
 
 ENV ASPNETCORE_URLS=http://+:8080

@@ -10,11 +10,11 @@ var postgres = builder.AddPostgres("postgres-db", password: pgPassword)
 
 var appDb = postgres.AddDatabase("coffee-brewing-db");
 
-var migrations = builder.AddProject<Projects.CoffeeTracker_MigrationService>("migrations")
+var migrations = builder.AddDotnetProject("migrations", "../CoffeeTracker.MigrationService/CoffeeTracker.MigrationService.csproj")
     .WithReference(appDb, "DefaultConnection")
     .WaitFor(appDb);
 
-var api = builder.AddProject<Projects.CoffeeTracker_Api>("api")
+var api = builder.AddDotnetProject("api", "../CoffeeTracker.Api/CoffeeTracker.Api.csproj")
     .WithReference(appDb, "DefaultConnection")
     .WaitFor(migrations)
     .WithHttpHealthCheck("/health")
