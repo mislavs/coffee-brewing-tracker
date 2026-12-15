@@ -124,7 +124,7 @@ public class GetRecipesListHandlerTests(IntegrationTestFactory factory) : Integr
             BrewLogEntry.Create(bean.Id, brewer.Id, kultra.Id, dailyRecipe.Id, 18m, 300m, null, 8.5m, null, null, null, null, DateTime.UtcNow.AddDays(-4)),
             BrewLogEntry.Create(bean.Id, brewer.Id, kultra.Id, dailyRecipe.Id, 18m, 300m, null, 8.0m, null, null, null, null, DateTime.UtcNow.AddDays(-3)),
             BrewLogEntry.Create(bean.Id, brewer.Id, comandante.Id, weekendRecipe.Id, 18m, 300m, null, 16m, null, null, null, null, DateTime.UtcNow.AddDays(-2)),
-            BrewLogEntry.Create(bean.Id, brewer.Id, comandante.Id, weekendRecipe.Id, 18m, 300m, null, 16m, null, null, null, null, DateTime.UtcNow.AddDays(-1)),
+            BrewLogEntry.Create(bean.Id, brewer.Id, comandante.Id, weekendRecipe.Id, 18m, 300m, null, 16.01m, null, null, null, null, DateTime.UtcNow.AddDays(-1)),
             BrewLogEntry.Create(bean.Id, brewer.Id, comandante.Id, weekendRecipe.Id, 18m, 300m, null, null, null, null, null, null, DateTime.UtcNow)
         ]);
 
@@ -150,7 +150,7 @@ public class GetRecipesListHandlerTests(IntegrationTestFactory factory) : Integr
         weekendResult.GrindStats.Should().HaveCount(1);
         var weekendComandante = weekendResult.GrindStats.Single();
         weekendComandante.GrinderId.Should().Be(comandante.Id);
-        weekendComandante.AverageGrindSize.Should().Be(16m);
+        weekendComandante.AverageGrindSize.Should().Be(16m, "the midpoint 16.005 rounds to even");
         weekendComandante.BrewCount.Should().Be(2);
     }
 }

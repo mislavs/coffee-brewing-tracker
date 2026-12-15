@@ -31,6 +31,7 @@ public static class BeanEndpoints
             .WithTags("Beans");
 
         group.MapGet("/", GetBeans)
+            .WithQueryBindingProblem("Use true or false for includeUnavailable and a UUID for country.")
             .WithName("GetBeans");
 
         group.MapGet("/{id:guid}", GetBeanById)
@@ -49,6 +50,7 @@ public static class BeanEndpoints
             .WithName("UploadBeanImage");
 
         group.MapGet("/{id:guid}/image", GetBeanImage)
+            .Produces<Stream>(StatusCodes.Status200OK, "image/png", "image/jpeg", "image/webp")
             .WithName("GetBeanImage");
 
         group.MapDelete("/{id:guid}/image", DeleteBeanImage)
@@ -181,11 +183,10 @@ public static class BeanEndpoints
             throw BuildValidationException("file", "Bean image must be a PNG, JPEG, or WebP image.");
         }
 
-        await using var stream = new MemoryStream();
-        await file.CopyToAsync(stream, cancellationToken);
+        var data = await file.ReadBytesAsync(cancellationToken);
 
         await sender.Send(
-            new UploadBeanImageCommand(id, file.FileName, mediaType, stream.ToArray()),
+            new UploadBeanImageCommand(id, file.FileName, mediaType, data),
             cancellationToken);
 
         return TypedResults.NoContent();

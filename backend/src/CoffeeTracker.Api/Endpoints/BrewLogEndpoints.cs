@@ -31,6 +31,9 @@ public static class BrewLogEndpoints
             .WithTags("BrewLogs");
 
         group.MapGet("/", GetBrewLogs)
+            .WithQueryBindingProblem(
+                "Use integers for page and pageSize, UUIDs for beanId and recipeId, " +
+                "ISO dates for dateFrom and dateTo, and true or false for includeUnavailableBeans.")
             .WithName("GetBrewLogs");
 
         group.MapGet("/quick-log-usage", GetQuickLogUsage)

@@ -19,6 +19,9 @@ public static class StatsEndpoints
             .WithName("GetCountryMapStats");
 
         group.MapGet("/coffee-consumption", GetCoffeeConsumption)
+            .WithQueryBindingProblem(
+                "Provide from and to as YYYY-MM-DD, granularity as Daily, Weekly or Monthly, " +
+                "and a timeZone such as Europe/Zagreb.")
             .WithName("GetCoffeeConsumption")
             .Produces<CoffeeConsumptionSeriesDto>();
 

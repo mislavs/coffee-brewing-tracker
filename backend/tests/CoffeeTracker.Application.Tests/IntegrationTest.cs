@@ -10,6 +10,8 @@ public class IntegrationTest(IntegrationTestFactory factory) : IAsyncLifetime
 
     protected ApplicationDbContext DbContext => factory.DbContext;
 
+    protected HttpClient CreateClient() => factory.CreateClient();
+
     protected async Task<TResponse> Send<TResponse>(IRequest<TResponse> request)
     {
         using var scope = factory.Services.CreateScope();

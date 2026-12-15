@@ -40,36 +40,7 @@ public sealed class GetRecipesListHandler(ApplicationDbContext dbContext)
             return [];
         }
 
-        var grindStatsRows = await dbContext.BrewLogEntries
-            .AsNoTracking()
-            .Where(entry => entry.RecipeId.HasValue && recipeIds.Contains(entry.RecipeId.Value))
-            .Where(entry => entry.GrindSize != null)
-            .Select(entry => new
-            {
-                RecipeId = entry.RecipeId!.Value,
-                entry.GrinderId,
-                GrinderName = entry.Grinder.Name,
-                GrindSize = entry.GrindSize!.Value
-            })
-            .ToListAsync(cancellationToken);
-
-        var grindStatsByRecipe = grindStatsRows
-            .GroupBy(entry => entry.RecipeId)
-            .ToDictionary(
-                recipeGroup => recipeGroup.Key,
-                recipeGroup => recipeGroup
-                    .GroupBy(entry => new
-                    {
-                        entry.GrinderId,
-                        entry.GrinderName
-                    })
-                    .Select(grinderGroup => new RecipeGrindStatsDto(
-                        grinderGroup.Key.GrinderId,
-                        grinderGroup.Key.GrinderName,
-                        Math.Round(grinderGroup.Average(entry => entry.GrindSize), 2),
-                        grinderGroup.Count()))
-                    .OrderBy(stat => stat.GrinderName)
-                    .ToList());
+        var grindStatsByRecipe = await RecipeGrindStats.LoadAsync(dbContext, recipeIds, cancellationToken);
 
         return recipes
             .Select(recipe => new RecipeSummaryDto(

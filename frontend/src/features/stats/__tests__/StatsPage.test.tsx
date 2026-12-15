@@ -61,9 +61,9 @@ describe('StatsPage', () => {
     expect(screen.getByText('128')).toBeTruthy()
     expect(screen.getByText('750 g')).toBeTruthy()
     expect(screen.getByText('19')).toBeTruthy()
-    expect(screen.getByText('2,345 g')).toBeTruthy()
+    expect(screen.getByText(`${(2345).toLocaleString()} g`)).toBeTruthy()
     expect(screen.getByText('24 days')).toBeTruthy()
-    expect(screen.getByText('at 31.5 g/day')).toBeTruthy()
+    expect(screen.getByText(`at ${(31.5).toLocaleString()} g/day`)).toBeTruthy()
   })
 
   it('navigates to the coffee consumption graph', async () => {

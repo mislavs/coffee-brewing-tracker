@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "update-api-spec": "node ./scripts/update-api-spec.mjs",
-    "generate-api": "orval --input ./openapi.json --output ./src/lib/api/generated/index.ts --client fetch --mode tags-split",
+    "generate-api": "orval --config ./orval.config.ts",
     "api:sync": "npm run update-api-spec && npm run generate-api",
     "preview": "vite preview"
   },

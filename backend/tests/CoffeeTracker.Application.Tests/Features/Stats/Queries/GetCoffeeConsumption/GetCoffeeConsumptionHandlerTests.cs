@@ -126,6 +126,29 @@ public class GetCoffeeConsumptionHandlerTests(IntegrationTestFactory factory) : 
             .Which.ConsumedGrams.Should().Be(18m);
     }
 
+    [Theory]
+    [InlineData("Europe/Zagreb")]
+    [InlineData("Central Europe Standard Time")]
+    public async Task Handle_WhenClocksGoBack_IncludesBothOccurrencesOfTheRepeatedHour(string timeZone)
+    {
+        var (bean, brewer, grinder) = await CreateBrewDependenciesAsync();
+        await InsertMany(
+        [
+            CreateBrewLogEntry(bean.Id, brewer.Id, grinder.Id, 10m, Utc(2025, 10, 25, 22)),
+            CreateBrewLogEntry(bean.Id, brewer.Id, grinder.Id, 12m, Utc(2025, 10, 26, 0, 30)),
+            CreateBrewLogEntry(bean.Id, brewer.Id, grinder.Id, 14m, Utc(2025, 10, 26, 1, 30)),
+            CreateBrewLogEntry(bean.Id, brewer.Id, grinder.Id, 16m, Utc(2025, 10, 26, 22, 59)),
+            CreateBrewLogEntry(bean.Id, brewer.Id, grinder.Id, 18m, Utc(2025, 10, 26, 23))
+        ]);
+        var day = new DateOnly(2025, 10, 26);
+
+        var result = await Send(new GetCoffeeConsumptionQuery(
+            day, day, CoffeeConsumptionGranularity.Daily, timeZone));
+
+        result.Buckets.Should().ContainSingle()
+            .Which.Should().Be(new CoffeeConsumptionBucketDto(day, day, 52m, 4, false));
+    }
+
     private async Task<(Bean Bean, Brewer Brewer, Grinder Grinder)> CreateBrewDependenciesAsync()
     {
         var roaster = Roaster.Create("Consumption roaster", null, null);

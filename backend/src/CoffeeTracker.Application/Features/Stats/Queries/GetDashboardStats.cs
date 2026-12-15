@@ -19,19 +19,16 @@ public sealed class GetDashboardStatsHandler(ApplicationDbContext dbContext)
         var utcNow = DateTime.UtcNow;
         var recentBrewWindowStart = utcNow.AddDays(-RecentBrewWindowDays);
 
-        var totalBrews = await dbContext.BrewLogEntries
+        var brewTotals = await dbContext.BrewLogEntries
             .AsNoTracking()
-            .CountAsync(cancellationToken);
-
-        var totalCoffeeConsumedGrams = await dbContext.BrewLogEntries
-            .AsNoTracking()
-            .SumAsync(entity => (decimal?)entity.Dose, cancellationToken) ?? 0m;
-
-        var beansExplored = await dbContext.BrewLogEntries
-            .AsNoTracking()
-            .Select(entity => entity.BeanId)
-            .Distinct()
-            .CountAsync(cancellationToken);
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                TotalBrews = group.Count(),
+                BeansExplored = group.Select(entry => entry.BeanId).Distinct().Count(),
+                TotalDose = group.Sum(entry => entry.Dose)
+            })
+            .SingleOrDefaultAsync(cancellationToken);
 
         var coffeeAvailableGrams = await dbContext.Beans
             .AsNoTracking()
@@ -70,10 +67,10 @@ public sealed class GetDashboardStatsHandler(ApplicationDbContext dbContext)
         }
 
         return new DashboardStatsDto(
-            totalBrews,
+            brewTotals?.TotalBrews ?? 0,
             coffeeAvailableGrams,
-            beansExplored,
-            totalCoffeeConsumedGrams,
+            brewTotals?.BeansExplored ?? 0,
+            brewTotals?.TotalDose ?? 0m,
             estimatedDaysRemaining,
             averageDailyConsumptionGrams);
     }

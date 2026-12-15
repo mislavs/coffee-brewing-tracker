@@ -151,3 +151,16 @@ export async function requestVoid(path: string, init?: RequestInit) {
   const response = await tracedFetch(resolveApiUrl(path), init)
   await ensureSuccess(response)
 }
+
+export async function requestBlob<T extends { data: Blob; status: number; headers: Headers }>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await tracedFetch(resolveApiUrl(path), init)
+  await ensureSuccess(response)
+  return {
+    data: await response.blob(),
+    status: response.status,
+    headers: response.headers,
+  } as T
+}

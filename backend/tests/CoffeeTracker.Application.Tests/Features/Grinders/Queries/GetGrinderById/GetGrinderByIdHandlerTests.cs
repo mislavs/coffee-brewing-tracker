@@ -102,6 +102,10 @@ public class GetGrinderByIdHandlerTests(IntegrationTestFactory factory) : Integr
         var result = await Send(query);
 
         // Assert
+        result.TotalBrews.Should().Be(6);
+        result.TotalCoffeeGround.Should().Be(108m);
+        result.GrindSettingMin.Should().Be(13m);
+        result.GrindSettingMax.Should().Be(21m);
         result.RecipeStats.Should().HaveCount(2);
 
         var dailyStats = result.RecipeStats.Single(stat => stat.RecipeId == dailyRecipe.Id);
@@ -113,6 +117,21 @@ public class GetGrinderByIdHandlerTests(IntegrationTestFactory factory) : Integr
         weekendStats.RecipeName.Should().Be("Weekend V60");
         weekendStats.AverageGrindSize.Should().Be(15m);
         weekendStats.BrewCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_WhenGrinderHasNoBrews_ReturnsZeroTotalsAndNoSettings()
+    {
+        var grinder = Grinder.Create("Unused grinder");
+        await Insert(grinder);
+
+        var result = await Send(new GetGrinderByIdQuery(grinder.Id));
+
+        result.TotalBrews.Should().Be(0);
+        result.TotalCoffeeGround.Should().Be(0m);
+        result.GrindSettingMin.Should().BeNull();
+        result.GrindSettingMax.Should().BeNull();
+        result.RecipeStats.Should().BeEmpty();
     }
 
     [Fact]

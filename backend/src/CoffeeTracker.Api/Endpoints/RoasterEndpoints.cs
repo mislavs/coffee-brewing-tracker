@@ -48,6 +48,7 @@ public static class RoasterEndpoints
             .WithName("UploadRoasterLogo");
 
         group.MapGet("/{id:guid}/logo", GetRoasterLogo)
+            .Produces<Stream>(StatusCodes.Status200OK, "image/png", "image/jpeg", "image/webp", "image/svg+xml")
             .WithName("GetRoasterLogo");
 
         group.MapDelete("/{id:guid}/logo", DeleteRoasterLogo)
@@ -141,11 +142,10 @@ public static class RoasterEndpoints
             throw BuildValidationException("file", "Logo must be a PNG, JPEG, WebP, or SVG image.");
         }
 
-        await using var stream = new MemoryStream();
-        await file.CopyToAsync(stream, cancellationToken);
+        var data = await file.ReadBytesAsync(cancellationToken);
 
         await sender.Send(
-            new UploadRoasterLogoCommand(id, file.FileName, mediaType, stream.ToArray()),
+            new UploadRoasterLogoCommand(id, file.FileName, mediaType, data),
             cancellationToken);
 
         return TypedResults.NoContent();

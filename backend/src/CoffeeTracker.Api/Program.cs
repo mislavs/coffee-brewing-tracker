@@ -29,9 +29,12 @@ try
     builder.Services.AddSwaggerGen();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
+    // Let endpoint filters handle binding failures in development as well as production.
+    builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
     builder.Services.AddResponseCompression(options =>
     {
         options.EnableForHttps = true;
+        options.Providers.Add<ZstandardCompressionProvider>();
         options.Providers.Add<BrotliCompressionProvider>();
         options.Providers.Add<GzipCompressionProvider>();
         options.MimeTypes = ResponseCompressionDefaults.MimeTypes
@@ -65,6 +68,21 @@ try
 
     app.UseExceptionHandler();
     app.UseResponseCompression();
+    app.UseStatusCodePages(async context =>
+    {
+        // Malformed request bodies can fail before the endpoint filter runs.
+        var http = context.HttpContext;
+        if (http.Response.StatusCode == StatusCodes.Status400BadRequest &&
+            http.Request.Path.StartsWithSegments("/api"))
+        {
+            await Results.Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid request.",
+                detail: "Check the request body and the format of its fields.",
+                extensions: new Dictionary<string, object?> { ["traceId"] = http.TraceIdentifier })
+                .ExecuteAsync(http);
+        }
+    });
 
     var webRoot = app.Environment.WebRootPath;
     var spaIndex = string.IsNullOrEmpty(webRoot)

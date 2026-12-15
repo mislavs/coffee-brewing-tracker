@@ -15,6 +15,7 @@ public static class RecipeEndpoints
             .WithTags("Recipes");
 
         group.MapGet("/", GetRecipes)
+            .WithQueryBindingProblem("Use a UUID for brewerId.")
             .WithName("GetRecipes");
 
         group.MapGet("/{id:guid}", GetRecipeById)
